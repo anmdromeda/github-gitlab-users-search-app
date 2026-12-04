@@ -1,38 +1,33 @@
+import { GithubService, GitlabService } from "../../api/services";
 import { getUserProps } from "../../helpers/getUserProps";
 import { userDetailsTypes } from "../types/types";
-const githubUserEndpoit = "https://api.github.com/users/";
-const gitlabUserEndpoit = "https://gitlab.com/api/v4/users?username=";
 
 export const userDetails_fetchUserInfo = (username, service) => {
-  const userInfoEndpoint =
-    service === "github" ? githubUserEndpoit : gitlabUserEndpoit;
-  const headers =
-    service === "gitlab" ? { PRIVATE_TOKEN: "s4xJZ4fQHV5jD6VrfDDP" } : {};
+  const services = {
+    github: GithubService,
+    gitlab: GitlabService,
+  };
+
   return async (dispatch) => {
     try {
+      if (!(service in services)) {
+        throw new Error("Service not available");
+      }
+
       dispatch(userDetails_StartLoading());
-      const response = await fetch(`${userInfoEndpoint}${username}`, {
-        headers,
-      });
-      const userData = await response.json();
-      const user = service === "github" ? userData : userData[0];
-      console.log(userData);
+
+      const userService = new services[service]();
+      const user = await userService.getUserDetail({ username });
+
       if (user) {
         dispatch(userDetails_SaveUser(getUserProps({ user, service })));
       } else {
-        dispatch(
-          userDetails_SetFetchError(
-            "User not found, please provide a valid user name."
-          )
-        );
+        dispatch(userDetails_SetFetchError("User not found, please provide a valid user name."));
       }
     } catch (error) {
       dispatch(
-        userDetails_SetFetchError(
-          "Oops! an error has ocurred, please check your network connection and try again."
-        )
+        userDetails_SetFetchError("Oops! an error has ocurred, please check your network connection and try again."),
       );
-      console.error(error);
     } finally {
       dispatch(userDetails_FinishLoading());
     }
